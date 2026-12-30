@@ -6,65 +6,144 @@
 <title>理論暗記ノート</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-:root{--bg:#dbe1de;--panel:#f6f8f6;--ink:#24312d;--line:#c9d2cd;--on:#24705c}
-[data-theme=dark]{--bg:#141a1b;--panel:#1f2728;--ink:#d3ded9;--line:#354142;--on:#3b8d76}
+:root{
+  --bg:#f8fafd;--panel:#ffffff;--surface:#f0f4f9;--ink:#1f1f1f;--muted:#5f6368;
+  --line:#dadce0;--on:#0b57d0;--on-ink:#ffffff;--on-soft:#d3e3fd;--on-soft-ink:#041e49;
+  --shadow:0 1px 2px rgba(60,64,67,.18),0 2px 6px rgba(60,64,67,.10);
+  --shadow-lg:0 8px 28px rgba(60,64,67,.22)
+}
+[data-theme=dark]{
+  --bg:#131314;--panel:#1e1f20;--surface:#282a2c;--ink:#e3e3e3;--muted:#9aa0a6;
+  --line:#3c4043;--on:#a8c7fa;--on-ink:#062e6f;--on-soft:#0842a0;--on-soft-ink:#d3e3fd;
+  --shadow:0 1px 3px rgba(0,0,0,.45);--shadow-lg:0 10px 30px rgba(0,0,0,.55)
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 sans-serif}
-button,select,input,textarea{font:inherit;font-size:16px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:4px 10px;touch-action:manipulation}
-button:disabled{opacity:.35}
-header{display:flex;gap:6px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line);padding:calc(4px + env(safe-area-inset-top)) 8px 4px}
-header .pg{flex:1;display:flex;justify-content:center;align-items:center;gap:6px}#num{width:72px;text-align:center}
-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav button{min-height:58px;padding:2px;font-size:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-nav b{display:block;font-size:20px}
-.on{background:var(--on);color:#fff;border-color:var(--on)}#red.on,#peek.on{background:#b9424a}#black.on{background:#111}
-.strip{display:flex;gap:8px;align-items:center;padding:6px 8px;background:var(--panel);border-top:1px solid var(--line)}
-.strip>*{flex:1;min-width:0}input[type=range]{width:100%;padding:0}
+body{
+  margin:0;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--bg);color:var(--ink);
+  font:15px/1.45 "Google Sans","Noto Sans JP",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif
+}
+button,select,input,textarea{
+  font:inherit;font-size:15px;color:inherit;background:var(--surface);
+  border:1px solid var(--line);border-radius:999px;min-height:44px;min-width:44px;
+  padding:4px 14px;touch-action:manipulation;transition:background .15s,border-color .15s,box-shadow .15s
+}
+textarea{border-radius:16px;padding:10px 14px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.38}
+header{
+  display:flex;gap:8px;align-items:center;background:var(--panel);
+  border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top)) 10px 6px
+}
+header button{background:transparent;border-color:transparent}
+header button:hover{background:var(--surface)}
+header .pg{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-weight:500}
+#num{width:74px;text-align:center;background:var(--surface);border-color:var(--line)}
+nav{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;
+  background:var(--panel);border-top:1px solid var(--line);
+  padding:6px 8px calc(8px + env(safe-area-inset-bottom))
+}
+nav button{
+  min-height:58px;padding:4px 2px;font-size:11px;font-weight:500;
+  background:transparent;border-color:transparent;border-radius:16px;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none
+}
+nav b{display:block;font-size:18px;line-height:1.2}
+.on{background:var(--on-soft)!important;color:var(--on-soft-ink)!important;border-color:transparent!important}
+#red.on,#peek.on{background:#fce8e6!important;color:#a50e0e!important}
+[data-theme=dark] #red.on,[data-theme=dark] #peek.on{background:#5c1b1b!important;color:#f2b8b5!important}
+#black.on{background:#202124!important;color:#fff!important}
+.strip{
+  display:flex;gap:8px;align-items:center;padding:8px 12px;
+  background:var(--surface);border-top:1px solid var(--line);font-size:13px
+}
+.strip>*{flex:1;min-width:0}
+.strip span{flex:0 0 auto;color:var(--muted);font-weight:500}
+input[type=range]{width:100%;padding:0;border:none;background:transparent;accent-color:var(--on)}
 #wrap{flex:1;min-height:0;position:relative}
-main{height:100%;overflow:auto;padding:6px 6px 72px;touch-action:pan-x pan-y}
-main.editing{padding-top:40px}
+main{height:100%;overflow:auto;padding:12px 10px 84px;touch-action:pan-x pan-y}
+main.editing{padding-top:46px}
 #stage{position:relative;width:max-content;margin:0 auto;min-width:260px;min-height:200px}
-.page{position:relative;background:#fff}.page canvas{display:block;width:100%;height:100%}
-[data-theme=dark] .page canvas{filter:brightness(.86)}
+.page{position:relative;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.page canvas{display:block;width:100%;height:100%}
+[data-theme=dark] .page canvas{filter:brightness(.88)}
 .layer{position:absolute;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.edit .layer{touch-action:none}.edit .page{outline:3px solid #2d64a8}
-.mark{position:absolute}.red{background:rgba(229,62,70,.3)}.green{background:rgba(35,155,100,.3)}
-.hide .red{background:#d9434b}.hide .green{background:#2b815c}
-.hide .mark.peek,.hide.peekall .mark{background:rgba(229,62,70,.1);outline:1px dashed #b9424a}
-.mark.sel{outline:2px solid #2d64a8;z-index:2}
-.x,.rs{position:absolute;display:none;width:36px;height:36px;border-radius:50%;background:#2d64a8;color:#fff;font-size:24px;text-align:center;line-height:34px;touch-action:none}
+.edit .layer{touch-action:none}.edit .page{outline:3px solid var(--on)}
+.mark{position:absolute;border-radius:3px}
+.red{background:rgba(217,48,37,.28)}.green{background:rgba(24,128,56,.28)}
+.hide .red{background:#d93025}.hide .green{background:#188038}
+.hide .mark.peek,.hide.peekall .mark{background:rgba(217,48,37,.12);outline:1.5px dashed #d93025}
+.mark.sel{outline:2px solid var(--on);z-index:2}
+.x,.rs{
+  position:absolute;display:none;width:36px;height:36px;border-radius:50%;
+  background:var(--on);color:var(--on-ink);font-size:22px;text-align:center;line-height:34px;
+  touch-action:none;box-shadow:var(--shadow)
+}
 .sel .x,.sel .rs{display:block}.x{right:-18px;top:-38px}.rs{right:-24px;bottom:-24px}.rs::after{content:"⤡"}
 #sheet{position:absolute;inset:0;z-index:5;overflow:hidden}
 .h{position:absolute;left:0;right:0;height:44px;touch-action:none}#ht{top:0}#hb{bottom:0}
-.h::after{content:"";position:absolute;left:35%;right:35%;height:8px;border-radius:4px;background:var(--on);box-shadow:0 0 0 1px #fff8}
-#ht::after{top:4px}#hb::after{bottom:4px}
-.fab{position:absolute;bottom:12px;z-index:6;width:52px;height:52px;border-radius:50%;box-shadow:0 3px 10px #0005}
-#edit{right:12px}#back{left:12px}#back:disabled{display:none}
-#edit.on{background:#2d64a8}
-aside{position:fixed;z-index:30;top:0;bottom:0;left:0;width:94%;max-width:480px;overflow:auto;overscroll-behavior:contain;background:var(--panel);padding:calc(10px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom));transform:translateX(-101%);visibility:hidden;transition:.2s}
-aside.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #0008}
+.h::after{
+  content:"";position:absolute;left:34%;right:34%;height:6px;border-radius:999px;
+  background:var(--on);box-shadow:0 0 0 2px rgba(255,255,255,.75)
+}
+#ht::after{top:6px}#hb::after{bottom:6px}
+.fab{
+  position:absolute;bottom:16px;z-index:6;width:56px;height:56px;border-radius:18px;
+  background:var(--on-soft);color:var(--on-soft-ink);border:none;box-shadow:var(--shadow-lg);font-size:20px
+}
+#edit{right:16px}#back{left:16px}#back:disabled{display:none}
+#edit.on{background:var(--on);color:var(--on-ink)}
+aside{
+  position:fixed;z-index:30;top:0;bottom:0;left:0;width:92%;max-width:460px;
+  overflow:auto;overscroll-behavior:contain;background:var(--panel);
+  border-right:1px solid var(--line);
+  padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  transform:translateX(-102%);visibility:hidden;transition:transform .22s cubic-bezier(.2,0,0,1),visibility .22s
+}
+aside.open{transform:none;visibility:visible;box-shadow:var(--shadow-lg)}
 aside input,aside textarea{width:100%}
-.row{display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap}
-.item{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:4px 10px;margin:10px 0}
-.item b{flex:1 1 100%;padding:10px 0}
-.s0{--c:#8a9691}.s1{--c:#c58a1c}.s2{--c:#2c8a5f}
-.badge{background:var(--c);color:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
-#set{position:fixed;z-index:25;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vmax #0007;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}
+.row{display:flex;gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap}
+.item{
+  background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);
+  border-radius:16px;padding:8px 12px;margin:10px 0
+}
+.item b{flex:1 1 100%;padding:6px 0;cursor:pointer;font-weight:600}
+.s0{--c:#80868b}.s1{--c:#f9ab00}.s2{--c:#1e8e3e}
+.badge{background:var(--c);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+#prog{color:var(--muted);font-size:13px;font-weight:500;margin:8px 0 12px}
+#add,#exp{background:var(--on);color:var(--on-ink);border-color:var(--on);font-weight:600}
+#set{
+  position:fixed;z-index:25;left:0;right:0;bottom:0;background:var(--panel);
+  border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:var(--shadow-lg);
+  padding:16px 18px calc(20px + env(safe-area-inset-bottom))
+}
 #set .row>button{flex:1}
 [hidden]{display:none!important}
-#empty{margin:20px 8px;padding:48px 16px;border:2px dashed var(--on);border-radius:14px;background:var(--panel);text-align:center}
-#toast{position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:20;display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+#empty{
+  margin:24px 12px;padding:56px 20px;border:1.5px dashed var(--line);
+  border-radius:24px;background:var(--panel);text-align:center;color:var(--muted);box-shadow:var(--shadow)
+}
+#empty b{color:var(--ink);font-size:17px}
+#toast{
+  position:fixed;left:14px;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));
+  z-index:20;display:flex;justify-content:space-between;align-items:center;
+  background:#323232;color:#fff;border-radius:14px;padding:6px 8px 6px 16px;box-shadow:var(--shadow-lg)
+}
+#toast button{background:transparent;border:none;color:#8ab4f8;font-weight:600}
 </style>
 </head>
 <body>
 <header>
- <button id="side" aria-label="目次">☰</button><button id="open" aria-label="PDFを開く">📂</button><input type="file" id="file" accept=".pdf,application/pdf" hidden>
+ <button id="side" aria-label="目次">☰</button>
+ <button id="open" aria-label="PDFを開く">📂</button>
+ <input type="file" id="file" accept=".pdf,application/pdf" hidden>
  <div class="pg"><input id="num" type="number" inputmode="numeric" min="1" value="1" aria-label="ページ番号"><span id="total">/ 0</span></div>
  <button id="gear" aria-label="ズームと設定">⚙️</button>
 </header>
 <div id="wrap">
  <main><div id="stage">
-  <div id="empty">📄<br><b>タップしてPDFを選ぶ</b></div>
+  <div id="empty">📄<br><br><b>タップしてPDFを選ぶ</b></div>
   <div id="sheet" hidden><div class="h" id="ht"></div><div class="h" id="hb"></div></div>
  </div></main>
  <button class="fab" id="back" disabled aria-label="戻る">↩</button>
@@ -73,7 +152,11 @@ aside input,aside textarea{width:100%}
 <div class="strip" id="es" hidden><span>✏️ 作成中</span><select id="color"><option value="red">🟥 赤</option><option value="green">🟩 緑</option></select><button id="done">完了</button></div>
 <div class="strip" id="aw" hidden><button id="up">▲ 隠す</button><button id="down">▼ めくる</button><input type="range" id="alpha" min="15" max="100" value="100" aria-label="濃さ"></div>
 <nav>
- <button id="prev"><b>◀</b>前へ</button><button id="red"><b>🟥</b>赤シート</button><button id="peek" disabled><b>👀</b>チラ見</button><button id="black"><b>⬛</b>黒シート</button><button id="next"><b>▶</b>次へ</button>
+ <button id="prev"><b>◀</b>前へ</button>
+ <button id="red"><b>🟥</b>赤シート</button>
+ <button id="peek" disabled><b>👀</b>チラ見</button>
+ <button id="black"><b>⬛</b>黒シート</button>
+ <button id="next"><b>▶</b>次へ</button>
 </nav>
 <div id="toast" hidden>マーカーを削除しました<button id="undo">元に戻す</button></div>
 <div id="set" hidden>
@@ -101,6 +184,23 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 ST.forEach(s=>$('fs').append(el('option','',s)));
 
+async function autoToc(p){
+ if(doc.toc.length)return;
+ const found=[];
+ for(let i=1;i<=p.numPages;i++){
+  const tc=await p.getTextContent();
+  const txt=tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ');
+  const m=txt.match(/(\d+-\d+)\s+(.{1,40}?)\s*[〔\[]ランク\s*([ABC])[〕\]]/);
+  if(!m)continue;
+  const title=`${m[1]} ${m[2].trim()}`,rank=m[3];
+  if(found.some(x=>x.page===i&&x.title===title))continue;
+  found.push({title,page:i,rank,status:ST[0],memo:''});
+ }
+ if(!found.length)return;
+ doc.toc.push(...found);
+ save();
+}
+
 async function load(f){
  if(!f)return;
  try{
@@ -109,6 +209,7 @@ async function load(f){
   const p=await pdfjsLib.getDocument({data:await f.arrayBuffer(),cMapUrl:CDN+'cmaps/',cMapPacked:true,standardFontDataUrl:CDN+'standard_fonts/',isEvalSupported:false}).promise;
   hist=[];trash=null;$('toast').hidden=true;pdf=p;const k=p.fingerprints[0];
   doc=db.docs[k]||(db.docs[k]={marks:{},toc:[],last:1});
+  await autoToc(p);
   $('total').textContent='/ '+p.numPages;$('empty').hidden=true;
   go(doc.last||1);list();
  }catch(e){alert('読み込めませんでした: '+e.message)}
@@ -127,7 +228,7 @@ async function render(){
  const ps=await Promise.all(nums.map(n=>pdf.getPage(n)));
  if(my!==seq)return;
  const m=document.querySelector('main'),base=ps[0].getViewport({scale:1});
- const fit=(m.clientWidth-12)/base.width;
+ const fit=(m.clientWidth-20)/base.width;
  $('stage').querySelectorAll('.page').forEach(e=>e.remove());
  ps.forEach((p,i)=>{
   const v=p.getViewport({scale:fit*zoom}),d=Math.min(devicePixelRatio||1,2);
