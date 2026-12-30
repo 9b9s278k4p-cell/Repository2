@@ -49,7 +49,6 @@ aside input,aside textarea{width:100%}
 .item b{flex:1 1 100%;padding:10px 0}
 .s0{--c:#8a9691}.s1{--c:#c58a1c}.s2{--c:#2c8a5f}
 .badge{background:var(--c);color:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
-.time{min-width:52px;font-variant-numeric:tabular-nums}
 #set{position:fixed;z-index:25;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vmax #0007;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}
 #set .row>button{flex:1}
 [hidden]{display:none!important}
@@ -96,7 +95,7 @@ let db={docs:{},theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 let pdf,doc,page=1,zoom=1,spread=false,edit=false,red=false,sel=null,seq=0,tasks=[],top_=0,bot=0;
 const peek=new Set();
-let hist=[],run=null,runEl,lock=false,trash,tt;
+let hist=[],lock=false,trash,tt;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('保存できませんでした。バックアップを書き出してください。')}}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -108,7 +107,7 @@ async function load(f){
   if(!window.pdfjsLib)throw Error('PDF.jsを取得できません。ネット接続を確認してください');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const p=await pdfjsLib.getDocument({data:await f.arrayBuffer(),cMapUrl:CDN+'cmaps/',cMapPacked:true,standardFontDataUrl:CDN+'standard_fonts/',isEvalSupported:false}).promise;
-  stop();hist=[];trash=null;$('toast').hidden=true;pdf=p;const k=p.fingerprints[0];
+  hist=[];trash=null;$('toast').hidden=true;pdf=p;const k=p.fingerprints[0];
   doc=db.docs[k]||(db.docs[k]={marks:{},toc:[],last:1});
   $('total').textContent='/ '+p.numPages;$('empty').hidden=true;
   go(doc.last||1);list();
@@ -202,11 +201,6 @@ function toggle(name){
 function black(){const s=$('sheet');s.hidden=!s.hidden;top_=bot=0;place();$('black').classList.toggle('on',!s.hidden);$('aw').hidden=s.hidden}
 
 /* 目次・進捗 */
-const sec=t=>(Number(t.time)||0)+(run&&run.t===t?(Date.now()-run.at)/1000:0);
-const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
-function stop(){if(!run)return;run.t.time=sec(run.t);run=null;save()}
-setInterval(()=>{if(run&&runEl)runEl.textContent=fmt(sec(run.t))},500);
-addEventListener('pagehide',stop);
 const btn=(text,title,fn)=>{const b=el('button','',text);b.title=title;b.onclick=fn;return b};
 function list(){
  const box=$('list');box.textContent='';if(!doc)return;
@@ -218,14 +212,7 @@ function list(){
   const s=el('select');ST.forEach(v=>s.append(el('option','',v)));s.value=ST[n];s.onchange=()=>{t.status=s.value;save();list()};
   row().append(name,el('span','badge',ST[n]),s,
    btn('✎','編集',()=>{const v=prompt('タイトル',t.title);if(v===null)return;const r=(prompt('ランク(A/B/C)',t.rank)||'').toUpperCase();t.title=v||t.title;if(/^[ABC]$/.test(r))t.rank=r;save();list()}),
-   btn('🗑','削除',()=>{if(confirm(t.title+' を削除しますか？')){if(run&&run.t===t)run=null;doc.toc.splice(doc.toc.indexOf(t),1);save();list()}}));
-  row().append(el('span','',`復習 ${Number(t.count)||0}回`),
-   btn('＋1','復習回数を増やす',()=>{t.count=(Number(t.count)||0)+1;save();list()}),
-   btn('0に戻す','回数をリセット',()=>{if(confirm('復習回数を0に戻しますか？')){t.count=0;save();list()}}));
-  const time=el('span','time',fmt(sec(t))),on=run&&run.t===t;if(on)runEl=time;
-  row().append(el('span','','暗唱'),time,
-   btn(on?'⏸ 停止':'▶ 開始','暗唱タイマー',()=>{stop();if(!on)run={t,at:Date.now()};list()}),
-   btn('⟲','タイマーをリセット',()=>{if(run&&run.t===t)run=null;t.time=0;save();list()}));
+   btn('🗑','削除',()=>{if(confirm(t.title+' を削除しますか？')){doc.toc.splice(doc.toc.indexOf(t),1);save();list()}}));
   const memo=el('textarea');memo.rows=2;memo.placeholder='メモ';memo.value=t.memo||'';memo.oninput=()=>{t.memo=memo.value;save()};
   item.append(memo);box.append(item);
  });
