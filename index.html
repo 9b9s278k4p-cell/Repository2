@@ -114,7 +114,7 @@ aside input,aside textarea{width:100%}
 .s0{--c:#80868b}.s1{--c:#f9ab00}.s2{--c:#1e8e3e}
 .badge{background:var(--c);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
 #prog{color:var(--muted);font-size:13px;font-weight:500;margin:8px 0 12px}
-#add,#exp{background:var(--on);color:var(--on-ink);border-color:var(--on);font-weight:600}
+#add,#exp,#scanToc{background:var(--on);color:var(--on-ink);border-color:var(--on);font-weight:600}
 #set{
   position:fixed;z-index:25;left:0;right:0;bottom:0;background:var(--panel);
   border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:var(--shadow-lg);
@@ -168,7 +168,8 @@ aside input,aside textarea{width:100%}
 <aside>
  <div class="row"><button id="close">✕ 閉じる</button><button id="renameDoc">PDF名変更</button></div>
  <div class="row"><select id="docSelect" aria-label="保存済みPDF切替"></select></div>
- <div class="doc-note" id="docNote">別PDFの目次・進捗・マーカーは自動で分けて保存されます（表示切替時はPDFを再選択）</div>
+ <div class="doc-note" id="docNote">別PDFの目次・進捗・マーカーは自動で分けて保存されます</div>
+ <div class="row"><button id="scanToc">目次を自動生成</button></div>
  <input id="title" placeholder="例: 1-1 課税の対象">
  <div class="row"><select id="rank"><option>A</option><option>B</option><option>C</option></select><button id="add">このページを登録</button></div>
  <div class="row"><select id="fr"><option value="">全ランク</option><option>A</option><option>B</option><option>C</option></select><select id="fs"><option value="">全ステータス</option></select></div>
@@ -208,25 +209,74 @@ function syncDocSelect(){
  if(docKey&&db.docs[docKey])selBox.value=docKey;
 }
 
-async function autoToc(p){
- if(doc.toc.length)return;
+const norm=s=>s.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+ .replace(/[Ａ-Ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+ .replace(/[－−ー―‐–—]/g,'-')
+ .replace(/\u3000/g,' ')
+ .replace(/\s+/g,' ')
+ .trim();
+
+function extractHeading(tc){
+ const items=tc.items.filter(it=>it.str&&it.str.trim());
+ if(!items.length)return null;
+ // 上から下、同じ行なら左から右へ並べる
+ const sorted=[...items].sort((a,b)=>{
+  const dy=b.transform[5]-a.transform[5];
+  return Math.abs(dy)>6?dy:a.transform[4]-b.transform[4];
+ });
+ const raw=norm(sorted.map(it=>it.str).join(' '));
+ if(!raw)return null;
+ // パターン1: 「1-1 課税の対象 〔ランクA〕」形式
+ const m1=raw.match(/(\d{1,2}\s*-\s*\d{1,2})\s+(.{1,120}?)\s*[〔\[\(（]\s*ランク\s*([ABC])\s*[〕\]\)）]/);
+ if(m1){
+  return{
+   title:`${m1[1].replace(/\s+/g,'')} ${m1[2].replace(/\s+/g,'').trim()}`,
+   rank:m1[3]
+  };
+ }
+ // パターン2: ランク表記が前後にある場合（上側テキストだけから拾う）
+ const topRaw=norm(sorted.slice(0,45).map(it=>it.str).join(' '));
+ const rm=topRaw.match(/ランク\s*([ABC])/);
+ const nm=topRaw.match(/(\d{1,2}\s*-\s*\d{1,2})\s+([^\d〔\[\(（]{2,60})/);
+ if(rm&&nm){
+  const cleanTitle=nm[2].replace(/(重要度.*|会員番号.*|氏名.*|テーマ\d+.*)$/,'').replace(/\s+/g,'').trim();
+  if(cleanTitle.length>=2){
+   return{title:`${nm[1].replace(/\s+/g,'')} ${cleanTitle}`,rank:rm[1]};
+  }
+ }
+ return null;
+}
+
+async function autoToc(p,manual=false){
+ if(!manual&&doc.toc.length)return;
  const found=[];
+ let hasText=false,sample='';
  for(let i=1;i<=p.numPages;i++){
   const pg=await p.getPage(i);
   const tc=await pg.getTextContent();
-  const txt=tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').trim();
-  const m=txt.match(/(\d+[\-－−ー]\d+)\s+([\s\S]{1,120}?)\s*[〔\[]\s*ランク\s*([ABC])\s*[〕\]]/);
-  if(!m)continue;
-  const num=m[1].replace(/[－−ー]/g,'-');
-  const name=m[2].replace(/\s+/g,'').trim();
-  const title=`${num} ${name}`;
-  const rank=m[3];
-  if(found.some(x=>x.page===i&&x.title===title))continue;
-  found.push({title,page:i,rank,status:ST[0],memo:''});
+  if(tc.items.some(it=>it.str&&it.str.trim())){
+   hasText=true;
+   if(!sample){
+    sample=norm(tc.items.slice(0,25).map(it=>it.str).join(' ')).slice(0,120);
+   }
+  }
+  const h=extractHeading(tc);
+  if(!h)continue;
+  if(found.some(x=>x.title===h.title))continue;
+  found.push({title:h.title,page:i,rank:h.rank,status:ST[0],memo:''});
  }
- if(!found.length)return;
- doc.toc.push(...found);
+ if(!found.length){
+  if(manual){
+   if(!hasText)alert('このPDFには文字データがありません（画像スキャンPDFのため自動目次は作成できません）。');
+   else alert('見出しを検出できませんでした。\n抽出サンプル: '+sample);
+  }
+  return;
+ }
+ doc.toc=manual?found:doc.toc.concat(found);
  save();
+ list();
+ syncDocSelect();
+ if(manual)alert(`${found.length}件の目次を作成しました。`);
 }
 
 async function load(f){
@@ -241,7 +291,7 @@ async function load(f){
   doc=db.docs[k]||(db.docs[k]={name:cleanName,marks:{},toc:[],last:1});
   if(!doc.name)doc.name=cleanName;
   docKey=db.currentKey=k;
-  try{await autoToc(p)}catch(e){console.warn('autoToc skipped:',e)}
+  try{await autoToc(p,false)}catch(e){console.warn('autoToc skipped:',e)}
   $('total').textContent='/ '+p.numPages;$('empty').hidden=true;
   syncDocSelect();
   go(doc.last||1);list();
@@ -346,11 +396,18 @@ function list(){
   const s=el('select');ST.forEach(v=>s.append(el('option','',v)));s.value=ST[n];s.onchange=()=>{t.status=s.value;save();list()};
   row().append(name,el('span','badge',ST[n]),s,
    btn('✎','編集',()=>{const v=prompt('タイトル',t.title);if(v===null)return;const r=(prompt('ランク(A/B/C)',t.rank)||'').toUpperCase();t.title=v||t.title;if(/^[ABC]$/.test(r))t.rank=r;save();list()}),
-   btn('🗑','削除',()=>{if(confirm(t.title+' を削除しますか？')){doc.toc.splice(doc.toc.indexOf(t),1);save();list()}}));
+   btn('🗑','削除',()=>{if(confirm(t.title+' を削除しますか？')){doc.toc.splice(doc.toc.indexOf(t),1);save();list();syncDocSelect()}}));
   const memo=el('textarea');memo.rows=2;memo.placeholder='メモ';memo.value=t.memo||'';memo.oninput=()=>{t.memo=memo.value;save()};
   item.append(memo);box.append(item);
  });
 }
+$('scanToc').onclick=async()=>{
+ if(!pdf)return alert('先に 📂 からPDFを開いてください');
+ if(doc.toc.length&&!confirm('現在の目次を自動生成の結果で上書きしますか？'))return;
+ $('scanToc').disabled=true;$('scanToc').textContent='解析中...';
+ try{await autoToc(pdf,true)}catch(e){alert('解析エラー: '+e.message)}
+ finally{$('scanToc').disabled=false;$('scanToc').textContent='目次を自動生成'}
+};
 $('docSelect').onchange=e=>{
  const k=e.target.value;
  if(!db.docs[k])return;
