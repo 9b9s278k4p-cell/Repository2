@@ -103,6 +103,8 @@ aside{
 }
 aside.open{transform:none;visibility:visible;box-shadow:var(--shadow-lg)}
 aside input,aside textarea{width:100%}
+#docSelect{flex:1 1 100%}
+.doc-note{color:var(--muted);font-size:12px;margin:-4px 0 10px}
 .row{display:flex;gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap}
 .item{
   background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);
@@ -164,7 +166,9 @@ aside input,aside textarea{width:100%}
  <div class="row"><button id="theme">🌓 ダーク切替</button><button id="close2">閉じる</button></div>
 </div>
 <aside>
- <div class="row"><button id="close">✕ 閉じる</button></div>
+ <div class="row"><button id="close">✕ 閉じる</button><button id="renameDoc">PDF名変更</button></div>
+ <div class="row"><select id="docSelect" aria-label="保存済みPDF切替"></select></div>
+ <div class="doc-note" id="docNote">別PDFの目次・進捗・マーカーは自動で分けて保存されます（表示切替時はPDFを再選択）</div>
  <input id="title" placeholder="例: 1-1 課税の対象">
  <div class="row"><select id="rank"><option>A</option><option>B</option><option>C</option></select><button id="add">このページを登録</button></div>
  <div class="row"><select id="fr"><option value="">全ランク</option><option>A</option><option>B</option><option>C</option></select><select id="fs"><option value="">全ステータス</option></select></div>
@@ -174,9 +178,9 @@ aside input,aside textarea{width:100%}
 <script>
 const $=id=>document.getElementById(id),KEY='riron-anki-v1',ST=['未着手','暗記中','完璧'];
 const CDN='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
-let db={docs:{},theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'};
+let db={docs:{},currentKey:null,theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-let pdf,doc,page=1,zoom=1,spread=false,edit=false,red=false,sel=null,seq=0,tasks=[],top_=0,bot=0;
+let pdf,doc,docKey=db.currentKey||null,page=1,zoom=1,spread=false,edit=false,red=false,sel=null,seq=0,tasks=[],top_=0,bot=0;
 const peek=new Set();
 let hist=[],lock=false,trash,tt;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('保存できませんでした。バックアップを書き出してください。')}}
@@ -184,15 +188,39 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 ST.forEach(s=>$('fs').append(el('option','',s)));
 
+function syncDocSelect(){
+ const selBox=$('docSelect');
+ const keys=Object.keys(db.docs);
+ selBox.textContent='';
+ if(!keys.length){
+  selBox.append(el('option','','保存済みPDFなし'));
+  selBox.disabled=true;
+  return;
+ }
+ selBox.disabled=false;
+ keys.forEach(k=>{
+  const d=db.docs[k];
+  const label=`${d.name||k.slice(0,8)}（目次${(d.toc||[]).length} / p.${d.last||1}）`;
+  const opt=el('option','',label);
+  opt.value=k;
+  selBox.append(opt);
+ });
+ if(docKey&&db.docs[docKey])selBox.value=docKey;
+}
+
 async function autoToc(p){
  if(doc.toc.length)return;
  const found=[];
  for(let i=1;i<=p.numPages;i++){
-  const tc=await p.getTextContent();
-  const txt=tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ');
-  const m=txt.match(/(\d+-\d+)\s+(.{1,40}?)\s*[〔\[]ランク\s*([ABC])[〕\]]/);
+  const pg=await p.getPage(i);
+  const tc=await pg.getTextContent();
+  const txt=tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').trim();
+  const m=txt.match(/(\d+[\-－−ー]\d+)\s+([\s\S]{1,120}?)\s*[〔\[]\s*ランク\s*([ABC])\s*[〕\]]/);
   if(!m)continue;
-  const title=`${m[1]} ${m[2].trim()}`,rank=m[3];
+  const num=m[1].replace(/[－−ー]/g,'-');
+  const name=m[2].replace(/\s+/g,'').trim();
+  const title=`${num} ${name}`;
+  const rank=m[3];
   if(found.some(x=>x.page===i&&x.title===title))continue;
   found.push({title,page:i,rank,status:ST[0],memo:''});
  }
@@ -207,10 +235,15 @@ async function load(f){
   if(!window.pdfjsLib)throw Error('PDF.jsを取得できません。ネット接続を確認してください');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const p=await pdfjsLib.getDocument({data:await f.arrayBuffer(),cMapUrl:CDN+'cmaps/',cMapPacked:true,standardFontDataUrl:CDN+'standard_fonts/',isEvalSupported:false}).promise;
-  hist=[];trash=null;$('toast').hidden=true;pdf=p;const k=p.fingerprints[0];
-  doc=db.docs[k]||(db.docs[k]={marks:{},toc:[],last:1});
-  await autoToc(p);
+  hist=[];trash=null;$('toast').hidden=true;pdf=p;
+  const k=p.fingerprints[0]||f.name;
+  const cleanName=(f.name||'').replace(/\.pdf$/i,'')||k.slice(0,8);
+  doc=db.docs[k]||(db.docs[k]={name:cleanName,marks:{},toc:[],last:1});
+  if(!doc.name)doc.name=cleanName;
+  docKey=db.currentKey=k;
+  try{await autoToc(p)}catch(e){console.warn('autoToc skipped:',e)}
   $('total').textContent='/ '+p.numPages;$('empty').hidden=true;
+  syncDocSelect();
   go(doc.last||1);list();
  }catch(e){alert('読み込めませんでした: '+e.message)}
 }
@@ -218,7 +251,7 @@ function go(n,jump){
  if(!pdf)return;
  const to=clamp(Math.round(n)||1,1,pdf.numPages);if(jump&&to!==page)hist.push(page);
  page=to;$('back').disabled=!hist.length;$('num').value=page;
- doc.last=page;save();sel=null;peek.clear();top_=bot=0;place();render();
+ doc.last=page;save();syncDocSelect();sel=null;peek.clear();top_=bot=0;place();render();
  document.querySelector('main').scrollTop=0;
 }
 async function render(){
@@ -305,8 +338,8 @@ function black(){const s=$('sheet');s.hidden=!s.hidden;top_=bot=0;place();$('bla
 const btn=(text,title,fn)=>{const b=el('button','',text);b.title=title;b.onclick=fn;return b};
 function list(){
  const box=$('list');box.textContent='';if(!doc)return;
- $('prog').textContent=ST.map(s=>`${s} ${doc.toc.filter(t=>t.status===s).length}`).join('　');
- doc.toc.filter(t=>(!$('fr').value||t.rank===$('fr').value)&&(!$('fs').value||t.status===$('fs').value))
+ $('prog').textContent=ST.map(s=>`${s} ${(doc.toc||[]).filter(t=>t.status===s).length}`).join('　');
+ (doc.toc||[]).filter(t=>(!$('fr').value||t.rank===$('fr').value)&&(!$('fs').value||t.status===$('fs').value))
  .sort((a,b)=>a.page-b.page).forEach(t=>{
   const n=Math.max(0,ST.indexOf(t.status)),item=el('div','item s'+n),row=()=>{const r=el('div','row');item.append(r);return r};
   const name=el('b','',`${t.title} [${t.rank}]　p.${t.page}`);name.onclick=()=>{drawer(false);go(t.page,true)};
@@ -318,10 +351,27 @@ function list(){
   item.append(memo);box.append(item);
  });
 }
+$('docSelect').onchange=e=>{
+ const k=e.target.value;
+ if(!db.docs[k])return;
+ docKey=db.currentKey=k;
+ doc=db.docs[k];
+ save();
+ list();
+ if(pdf&&pdf.fingerprints&&pdf.fingerprints[0]===k){go(doc.last||1)}
+ else{alert(`「${doc.name||k.slice(0,8)}」の目次・進捗に切り替えました。PDF本体を表示するには 📂 から該当PDFを選んでください。`)}
+};
+$('renameDoc').onclick=()=>{
+ if(!doc)return;
+ const next=prompt('PDFの表示名',doc.name||'');
+ if(next===null)return;
+ doc.name=next.trim()||doc.name;
+ save();syncDocSelect();
+};
 $('add').onclick=()=>{
- if(!pdf)return alert('先にPDFを開いてください');
+ if(!doc)return alert('先にPDFを開いてください');
  const title=$('title').value.trim();if(!title)return $('title').focus();
- doc.toc.push({title,page,rank:$('rank').value,status:ST[0],memo:''});$('title').value='';save();list();
+ doc.toc.push({title,page,rank:$('rank').value,status:ST[0],memo:''});$('title').value='';save();list();syncDocSelect();
 };
 $('fr').onchange=$('fs').onchange=list;
 $('exp').onclick=()=>{
@@ -341,7 +391,7 @@ $('json').onchange=async e=>{
 const step=()=>spread?2:1,zoomBy=f=>{zoom=clamp(zoom*f,.7,3);render()};
 function theme(){document.documentElement.dataset.theme=db.theme}
 $('theme').onclick=()=>{db.theme=db.theme==='dark'?'light':'dark';theme();save()};
-const drawer=v=>document.querySelector('aside').classList.toggle('open',v);
+const drawer=v=>{if(v)syncDocSelect();document.querySelector('aside').classList.toggle('open',v)};
 $('side').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
 $('gear').onclick=()=>$('set').hidden=false;$('close2').onclick=()=>$('set').hidden=true;
 $('fitw').onclick=()=>{zoom=1;render()};
@@ -381,7 +431,7 @@ M.addEventListener('touchend',e=>{
 });
 M.addEventListener('touchcancel',()=>{sw=pinch=null});
 let timer,wid=innerWidth;addEventListener('resize',()=>{if(innerWidth===wid)return;wid=innerWidth;clearTimeout(timer);timer=setTimeout(render,200)});
-theme();shade();
+theme();shade();syncDocSelect();if(docKey&&db.docs[docKey]){doc=db.docs[docKey];list()}
 </script>
 </body>
 </html>
